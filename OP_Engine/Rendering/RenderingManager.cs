@@ -198,6 +198,8 @@ namespace OP_Engine.Rendering
             Lighting?.Dispose();
             LightingRenderer?.Dispose();
             AddLightingRenderer?.Dispose();
+            BufferRenderer?.Dispose();
+            FinalRenderer?.Dispose();
 
             foreach (Renderer renderer in Renderers)
             {

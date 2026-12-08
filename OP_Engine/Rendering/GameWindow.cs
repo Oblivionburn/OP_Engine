@@ -10,7 +10,6 @@ using OP_Engine.Enums;
 using OP_Engine.Weathers;
 using Color = Microsoft.Xna.Framework.Color;
 using Point = Microsoft.Xna.Framework.Point;
-using Timer = System.Timers.Timer;
 
 namespace OP_Engine.Rendering
 {
@@ -30,7 +29,7 @@ namespace OP_Engine.Rendering
 
         public float Zoom = 1;
         public int BaseSize = 32;
-        public bool Quit = false;
+        public bool Quit;
         public bool GameStarted;
         public bool LostFocus;
         public bool Debugging;
@@ -46,8 +45,6 @@ namespace OP_Engine.Rendering
         public int ScreenHeight = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode.Height;
 
         public FormWindowState LastWindowState = FormWindowState.Minimized;
-        public bool IsResizeTickEnabled;
-        public Timer? ResizeTickTimer;
 
         #endregion
 
@@ -70,93 +67,21 @@ namespace OP_Engine.Rendering
 
         #endregion
 
+        #region Events
+
+        public event EventHandler OnResetScreen;
+        public event EventHandler OnResolutionChange;
+        public event EventHandler OnPostResolutionChange;
+
+        #endregion
+
         #region Constructors
 
         public OP_Game()
         {
-
-        }
-
-        #endregion
-
-        #region Events
-
-        private void Window_ClientSizeChanged(object? sender, EventArgs e)
-        {
-            if (!IsResizeTickEnabled ||
-                Form == null)
-            {
-                return;
-            }
-
-            //This fires after the window has been manually resized
-            //and on release of title bar being clicked and held
-            if (Form.WindowState == LastWindowState)
-            {
-                ResetScreen();
-            }
-        }
-
-        private void GameForm_ResizeBegin(object? sender, EventArgs e)
-        {
-            IsResizeTickEnabled = true;
-
-            if (ResizeTickTimer != null)
-            {
-                ResizeTickTimer.Enabled = true;
-            }
-        }
-
-        private void OnResizeTick(object? sender, System.Timers.ElapsedEventArgs e)
-        {
-            if (!IsResizeTickEnabled ||
-                Game == null)
-            {
-                return;
-            }
-
-            ResizeScenes();
-            ResizeMenus();
-            Game.Tick();
-
-            if (ResizeTickTimer != null)
-            {
-                ResizeTickTimer.Enabled = true;
-            }
-        }
-
-        private void GameForm_Resize(object? sender, EventArgs e)
-        {
-            if (Form == null)
-            {
-                return;
-            }
-
-            //This is a resize that occurs from using Maximize Window button
-            //and does not fire from manual resizing of the window
-            if (Form.WindowState != LastWindowState)
-            {
-                LastWindowState = Form.WindowState;
-
-                if (Form.WindowState == FormWindowState.Maximized ||
-                    Form.WindowState == FormWindowState.Normal)
-                {
-                    if (SceneManager.Scenes != null)
-                    {
-                        ResetScreen();
-                    }
-                }
-            }
-        }
-
-        private void GameForm_ResizeEnd(object? sender, EventArgs e)
-        {
-            IsResizeTickEnabled = false;
-
-            if (ResizeTickTimer != null)
-            {
-                ResizeTickTimer.Enabled = false;
-            }
+            OnResetScreen += ResetScreen;
+            OnResolutionChange += ResolutionChange;
+            OnPostResolutionChange += PostResolutionChange;
         }
 
         #endregion
@@ -186,7 +111,7 @@ namespace OP_Engine.Rendering
 
             Window = window;
             Window.Position = new Point(0, 0);
-            Window.ClientSizeChanged += new EventHandler<EventArgs>(Window_ClientSizeChanged);
+            Window.ClientSizeChanged += Window_ClientSizeChanged;
 
             //Default windowed
             ScreenType = ScreenType.Windowed;
@@ -194,12 +119,7 @@ namespace OP_Engine.Rendering
             if (Form != null)
             {
                 Form.WindowState = FormWindowState.Maximized;
-
-                ResizeTickTimer = new System.Timers.Timer(1) { SynchronizingObject = Form, AutoReset = false };
-                ResizeTickTimer.Elapsed += OnResizeTick;
-                Form.ResizeBegin += GameForm_ResizeBegin;
                 Form.Resize += GameForm_Resize;
-                Form.ResizeEnd += GameForm_ResizeEnd;
             }
         }
 
@@ -268,7 +188,104 @@ namespace OP_Engine.Rendering
             RenderingManager?.Draw(Window, GraphicsManager, SpriteBatch, new Point(ScreenWidth, ScreenHeight));
         }
 
-        public virtual void ResetScreen()
+        public virtual void RaiseResetScreen()
+        {
+            OnResetScreen.Invoke(this, EventArgs.Empty);
+        }
+
+        public virtual void RaiseResolutionChange()
+        {
+            OnResolutionChange.Invoke(this, EventArgs.Empty);
+        }
+
+        public virtual void RaisePostResolutionChange()
+        {
+            OnPostResolutionChange.Invoke(this, EventArgs.Empty);
+        }
+
+        public virtual void ResetMenuSize()
+        {
+            float width = ScreenWidth / 32;
+            MenuSize_X = width;
+            MenuSize_Y = width;
+        }
+
+        public virtual void ResetTileSize()
+        {
+            TileSize_X = BaseSize * Zoom;
+            TileSize_Y = BaseSize * Zoom;
+        }
+
+        public virtual void ResizeMenus()
+        {
+            int count = MenuManager.Menus.Count;
+            for (int i = 0; i < count; i++)
+            {
+                MenuManager.Menus[i].Resize(Resolution);
+            }
+        }
+
+        public virtual void ResizeScenes()
+        {
+            int count = SceneManager.Scenes.Count;
+            for (int i = 0; i < count; i++)
+            {
+                SceneManager.Scenes[i].Resize(Resolution);
+            }
+        }
+
+        public virtual void CrashHandler(Exception e)
+        {
+            SoundManager.StopAll();
+            Logger.Logs.Add(new Log(e.Source, e.Message, e.StackTrace));
+            Game?.Exit();
+        }
+
+        #endregion
+
+        #region Private Event Methods
+
+        private void Window_ClientSizeChanged(object? sender, EventArgs e)
+        {
+            if (Form == null)
+            {
+                return;
+            }
+
+            //This fires after the window has been manually resized
+            //and on release of title bar being clicked and held
+            if (Form.WindowState == LastWindowState)
+            {
+                OnResetScreen.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        private void GameForm_Resize(object? sender, EventArgs e)
+        {
+            if (Form == null)
+            {
+                return;
+            }
+
+            //This is a resize that occurs from using Maximize Window button
+            //and does not fire from manual resizing of the window
+            if (Form.WindowState != LastWindowState)
+            {
+                LastWindowState = Form.WindowState;
+
+                if (Form.WindowState == FormWindowState.Maximized ||
+                    Form.WindowState == FormWindowState.Normal)
+                {
+                    OnResetScreen.Invoke(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        #endregion
+
+        #region Public Event Methods
+
+        public virtual void ResetScreen(object? sender, EventArgs e)
         {
             if (Window == null ||
                 GraphicsManager == null ||
@@ -331,7 +348,8 @@ namespace OP_Engine.Rendering
             RenderingManager.BufferRenderer?.Init(GraphicsManager, new Point(ScreenWidth, ScreenHeight));
             RenderingManager.FinalRenderer?.Init(GraphicsManager, new Point(ScreenWidth, ScreenHeight));
 
-            ResolutionChange();
+            OnResolutionChange.Invoke(this, EventArgs.Empty);
+            OnPostResolutionChange.Invoke(this, EventArgs.Empty);
 
             if (!Form.Visible)
             {
@@ -339,7 +357,7 @@ namespace OP_Engine.Rendering
             }
         }
 
-        public virtual void ResolutionChange()
+        public virtual void ResolutionChange(object? sender, EventArgs e)
         {
             ResetMenuSize();
             ResetTileSize();
@@ -347,42 +365,9 @@ namespace OP_Engine.Rendering
             ResizeScenes();
         }
 
-        public virtual void ResetMenuSize()
+        public virtual void PostResolutionChange(object? sender, EventArgs e)
         {
-            float width = ScreenWidth / 32;
-            MenuSize_X = width;
-            MenuSize_Y = width;
-        }
 
-        public virtual void ResetTileSize()
-        {
-            TileSize_X = BaseSize * Zoom;
-            TileSize_Y = BaseSize * Zoom;
-        }
-
-        public virtual void ResizeMenus()
-        {
-            int count = MenuManager.Menus.Count;
-            for (int i = 0; i < count; i++)
-            {
-                MenuManager.Menus[i].Resize(Resolution);
-            }
-        }
-
-        public virtual void ResizeScenes()
-        {
-            int count = SceneManager.Scenes.Count;
-            for (int i = 0; i < count; i++)
-            {
-                SceneManager.Scenes[i].Resize(Resolution);
-            }
-        }
-
-        public virtual void CrashHandler(Exception e)
-        {
-            SoundManager.StopAll();
-            Logger.Logs.Add(new Log(e.Source, e.Message, e.StackTrace));
-            Game?.Exit();
         }
 
         public virtual void OnExit(object? sender, EventArgs e)
