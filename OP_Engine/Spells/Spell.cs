@@ -21,14 +21,14 @@ namespace OP_Engine.Spells
         public float Duration;
         public TimeSpan Time;
         public bool IsLightSource;
+        public Stats Stats = new();
+        public List<Property> Properties = [];
 
-        public Region Region;
+        public Region Region = new();
         public Texture2D? Texture;
         public Rectangle Image;
         public bool Visible;
         public Color DrawColor;
-
-        public List<Property> Properties;
 
         #endregion
 
@@ -36,8 +36,7 @@ namespace OP_Engine.Spells
 
         public Spell()
         {
-            Region = new Region();
-            Properties = [];
+            
         }
 
         #endregion

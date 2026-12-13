@@ -57,6 +57,8 @@ namespace OP_Engine.Inventories
         public List<Item> Attachments = [];
         public List<Spell> Spells = [];
 
+        public Stats Stats = new();
+
         public string? Task;
         public Location? Location;
 

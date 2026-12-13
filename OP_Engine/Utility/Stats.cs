@@ -1,6 +1,4 @@
-﻿using OP_Engine.Utility;
-
-namespace OP_Engine.Characters
+﻿namespace OP_Engine.Utility
 {
     public class Stats : IDisposable
     {
