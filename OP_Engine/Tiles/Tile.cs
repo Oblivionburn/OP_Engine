@@ -28,6 +28,7 @@ namespace OP_Engine.Tiles
         public Map? Map;
         public Layer? Layer;
 
+        public int[] Neighbors = new int[8];
         public List<string> Tags = [];
 
         public bool InView;
